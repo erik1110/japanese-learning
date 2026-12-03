@@ -2542,3 +2542,119 @@ ruby rt {
     font-size: 17px;
   }
 }
+
+/* ---------- 我的字典 ---------- */
+.song-vocab-meta {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.dict-btn {
+  margin-left: auto;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dict-btn.saved {
+  background: var(--accent);
+  color: #fff;
+}
+
+.dict-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.dict-example {
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: #f8fafc;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+.dict-search {
+  width: 100%;
+  max-width: 420px;
+  margin-bottom: 18px;
+  padding: 10px 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  font-size: 15px;
+}
+
+.dict-search:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.dict-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.dict-card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 14px 16px;
+  border-left: 4px solid var(--primary);
+}
+
+.dict-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dict-jp {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.dict-reading {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.dict-head .speak-btn {
+  margin-left: auto;
+}
+
+.dict-remove {
+  border: none;
+  background: #f1f5f9;
+  color: var(--muted);
+  border-radius: 999px;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+}
+
+.dict-remove:hover {
+  background: var(--primary);
+  color: #fff;
+}
+
+.dict-zh {
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dict-empty {
+  color: var(--muted);
+  text-align: center;
+  padding: 24px 0;
+}

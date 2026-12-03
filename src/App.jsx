@@ -10,6 +10,7 @@ import Songs from './views/Songs.jsx'
 import Tokyo from './views/Tokyo.jsx'
 import Menu from './views/Menu.jsx'
 import MockExam from './views/MockExam.jsx'
+import Dictionary from './views/Dictionary.jsx'
 import { cancelSpeech } from './utils/speech.js'
 
 const VIEWS = {
@@ -24,6 +25,7 @@ const VIEWS = {
   songs: { title: '日文歌分析', component: Songs },
   tokyo: { title: '東京生活篇', component: Tokyo },
   menu: { title: '菜單解讀', component: Menu },
+  dictionary: { title: '我的字典', component: Dictionary },
 }
 
 const NAV = [
@@ -37,6 +39,7 @@ const NAV = [
   'songs',
   'tokyo',
   'menu',
+  'dictionary',
 ]
 
 // External links shown at the end of the nav bar.
