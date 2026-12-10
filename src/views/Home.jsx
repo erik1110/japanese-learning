@@ -1,3 +1,5 @@
+import VoicePicker from '../components/VoicePicker.jsx'
+
 const MODES = [
   {
     key: 'flashcards',
@@ -83,6 +85,7 @@ export default function Home({ navigate }) {
         <p className="hero-sub">
           JLPT N1–N5 日語學習網站 · 漢字皆標示平假名 · 內建發音
         </p>
+        <VoicePicker />
       </section>
 
       <section className="mode-grid">

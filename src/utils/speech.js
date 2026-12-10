@@ -1,26 +1,33 @@
 // Text-to-speech using the browser's built-in SpeechSynthesis API.
 // No audio files are shipped: the browser renders Japanese on the fly.
 //
-// A line is split into small pieces and spoken one after another so that we can
-//   * speak at a calm, natural pace (a single global rate for every feature),
-//   * switch to a second (ideally female) voice for a different speaker in a
-//     dialogue — and if no second voice exists, fall back to a clear pause,
-//   * pause at punctuation (、 short, 。！？ longer) and between speakers.
-import { toReadingText } from './furigana.js'
+// To sound natural rather than robotic we:
+//   * pick the most natural Japanese voice the browser offers (Edge "Natural"
+//     voices, Google, macOS Premium/Enhanced…), or the one the user chose,
+//   * speak a whole sentence per utterance so the engine keeps its intonation
+//     (splitting at every 、 resets the pitch contour and sounds choppy),
+//   * keep kanji in the text so the engine can apply word pitch accent —
+//     all-kana input is read flat. Readings are still used where kanji would
+//     be ambiguous on its own (a lone single-kanji word such as 長{おさ}).
+//   * switch to a second voice for a different speaker in a dialogue.
+import { parseFurigana } from './furigana.js'
 
 // One global playback speed used by every feature that plays audio.
-// 1.0 is the synth's "normal"; lower is slower/clearer.
-export const DEFAULT_RATE = 0.8
+// 1.0 is the synth's "normal"; slightly slower is clearer for learners
+// without dragging the vowels out.
+export const DEFAULT_RATE = 0.9
 
 // Pause lengths (ms).
-const COMMA_PAUSE = 250 // after 、，
-const SENT_PAUSE = 450 // after 。！？
-const SPEAKER_PAUSE = 700 // between two different speakers
+const SENT_PAUSE = 150 // between sentences (the engine adds its own gap too)
+const SPEAKER_PAUSE = 600 // between two different speakers
+
+const VOICE_KEY = 'ttsVoice'
 
 // --- Voice selection ------------------------------------------------------
 let cachedVoices = null
+const voiceListeners = new Set()
 
-const FEMALE_HINTS = ['kyoko', 'female', '女', 'nanami', 'haruka', 'sayaka', 'ayumi', 'mizuki', 'o-ren']
+const FEMALE_HINTS = ['kyoko', 'o-ren', 'female', '女', 'nanami', 'aoi', 'mayu', 'shiori', 'haruka', 'sayaka', 'ayumi', 'mizuki', 'google']
 const MALE_HINTS = ['otoya', 'hattori', 'male', '男', 'keita', 'ichiro', 'daichi', 'naoki']
 
 function nameMatches(voice, hints) {
@@ -28,34 +35,82 @@ function nameMatches(voice, hints) {
   return hints.some((h) => n.includes(h))
 }
 
-// Returns an ordered list of Japanese voices: index 0 is the primary speaker,
-// index 1 (if available) is a contrasting voice used for the second speaker.
-// We try to make the pair male + female so a different speaker clearly differs.
+function genderOf(voice) {
+  // Check male first: "female" contains "male".
+  if (nameMatches(voice, MALE_HINTS) && !nameMatches(voice, ['female'])) return 'm'
+  if (nameMatches(voice, FEMALE_HINTS)) return 'f'
+  return '?'
+}
+
+// Higher = more natural sounding.
+export function voiceQuality(voice) {
+  const n = (voice.name || '').toLowerCase()
+  if (n.includes('natural')) return 100 // Microsoft Edge neural voices
+  if (n.includes('online')) return 90
+  if (n.includes('google')) return 80
+  if (n.includes('premium')) return 75 // macOS downloadable voices
+  if (n.includes('siri')) return 70
+  if (n.includes('enhanced')) return 65
+  return voice.localService === false ? 40 : 30
+}
+
+export function getJapaneseVoices() {
+  const all = (typeof window !== 'undefined' && window.speechSynthesis?.getVoices?.()) || []
+  const seen = new Set()
+  return all
+    .filter((v) => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('ja'))
+    .filter((v) => (seen.has(v.name) ? false : seen.add(v.name)))
+    .sort((a, b) => voiceQuality(b) - voiceQuality(a))
+}
+
+export function getPreferredVoiceName() {
+  try {
+    return localStorage.getItem(VOICE_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+export function setPreferredVoiceName(name) {
+  try {
+    if (name) localStorage.setItem(VOICE_KEY, name)
+    else localStorage.removeItem(VOICE_KEY)
+  } catch {
+    // ignore persistence failures
+  }
+  cachedVoices = null
+  voiceListeners.forEach((l) => l())
+}
+
+// Subscribe to voice-list / preference changes. Returns an unsubscribe fn.
+export function onVoicesChanged(fn) {
+  voiceListeners.add(fn)
+  return () => voiceListeners.delete(fn)
+}
+
+// Returns an ordered list of Japanese voices: index 0 is the primary speaker
+// (the user's choice, else the most natural voice), index 1 (if available) is a
+// contrasting voice — ideally the other gender — used for the second speaker.
 function pickJapaneseVoices() {
   if (cachedVoices) return cachedVoices
-  const all = window.speechSynthesis?.getVoices?.() || []
-  const ja = all.filter((v) => v.lang && v.lang.toLowerCase().startsWith('ja'))
-  if (ja.length === 0) return (cachedVoices = [])
+  const ja = getJapaneseVoices()
+  if (ja.length === 0) return []
 
-  const female = ja.find((v) => nameMatches(v, FEMALE_HINTS))
-  const male = ja.find((v) => nameMatches(v, MALE_HINTS))
+  const preferred = getPreferredVoiceName()
+  const primary = ja.find((v) => v.name === preferred) || ja[0]
+  const others = ja.filter((v) => v !== primary)
+  const g = genderOf(primary)
+  const secondary =
+    others.find((v) => g !== '?' && genderOf(v) !== '?' && genderOf(v) !== g) || others[0]
 
-  let ordered
-  if (male && female) {
-    ordered = [male, female]
-  } else {
-    // De-duplicate by name and keep up to two distinct voices.
-    const seen = new Set()
-    ordered = ja.filter((v) => (seen.has(v.name) ? false : seen.add(v.name))).slice(0, 2)
-  }
-  cachedVoices = ordered
-  return ordered
+  cachedVoices = secondary ? [primary, secondary] : [primary]
+  return cachedVoices
 }
 
 if (typeof window !== 'undefined' && window.speechSynthesis) {
   window.speechSynthesis.onvoiceschanged = () => {
     cachedVoices = null
-    pickJapaneseVoices()
+    voiceListeners.forEach((l) => l())
   }
 }
 
@@ -63,17 +118,26 @@ export function isSpeechSupported() {
   return typeof window !== 'undefined' && 'speechSynthesis' in window
 }
 
-// --- Splitting into pieces ------------------------------------------------
-function splitByPunctuation(text) {
+// --- Text preparation ----------------------------------------------------
+// Furigana markup → text for the speech engine. Multi-kanji words are kept as
+// kanji so the engine can apply proper word accent (they are rarely ambiguous);
+// single-kanji pieces (後{あと}/後{うし}ろ, 何{なに}/何{なん}, 長{おさ}…) are
+// replaced by their reading because the engine would have to guess them.
+export function toSpeechText(markup) {
+  return parseFurigana(markup)
+    .map((t) => (t.reading && t.text.length === 1 ? t.reading : t.text))
+    .join('')
+}
+
+// Split only at sentence ends (not at 、) so each sentence keeps its natural
+// intonation; very long single utterances are also cut off by some engines.
+function splitSentences(text) {
   const out = []
   let buf = ''
   for (const ch of text) {
     buf += ch
     if ('。！？!?'.includes(ch)) {
       out.push({ text: buf, pause: SENT_PAUSE })
-      buf = ''
-    } else if ('、，,…'.includes(ch)) {
-      out.push({ text: buf, pause: COMMA_PAUSE })
       buf = ''
     }
   }
@@ -102,7 +166,7 @@ function buildPieces(text, voiceCount) {
 
   const pieces = []
   spans.forEach((span, si) => {
-    const sub = splitByPunctuation(span.text)
+    const sub = splitSentences(span.text)
     sub.forEach((s, i) => {
       if (!s.text.trim()) return
       const isLastOfSpan = i === sub.length - 1
@@ -154,7 +218,7 @@ export function speak(markup, opts = {}) {
 
   const rate = opts.rate ?? DEFAULT_RATE
   const voices = pickJapaneseVoices()
-  const pieces = buildPieces(toReadingText(markup), voices.length)
+  const pieces = buildPieces(toSpeechText(markup), voices.length)
 
   if (pieces.length === 0) {
     opts.onEnd?.()

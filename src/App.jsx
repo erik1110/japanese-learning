@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import Home from './views/Home.jsx'
+import VoicePicker from './components/VoicePicker.jsx'
 import Flashcards from './views/Flashcards.jsx'
 import Quiz from './views/Quiz.jsx'
 import Review from './views/Review.jsx'
@@ -127,6 +128,7 @@ export default function App() {
         <span>
           JLPT N1–N5 · 單字卡、牛刀小試、隨機背誦、情境對話 · 漢字皆標注假名
         </span>
+        <VoicePicker className="voice-picker-footer" />
       </footer>
     </div>
   )
